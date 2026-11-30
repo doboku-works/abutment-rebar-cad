@@ -1,0 +1,24 @@
+# ローカル専用ドキュメント・動画生成スクリプト（公開対象外）
+scripts/
+SPEC.md
+
+# ローカル生成物（動画・GIF・プレビュー・サンプル出力）
+output/
+*.mp4
+*.gif
+*.webm
+
+# Python キャッシュ・仮想環境
+**/__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS・エディタ一時ファイル
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.tmp
+tmp/
+work/

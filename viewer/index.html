@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ABUTMENT REBAR CAD — 逆T式橋台 3Dパラメトリック配筋CAD</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='5' fill='%230f172a'/%3E%3Cpath d='M3 21h22v4H3z' fill='%2338bdf8'/%3E%3Cpath d='M9 6h10v15H9z' fill='%231e293b' stroke='%2394a3b8' stroke-width='1.5'/%3E%3Cpath d='M14 3h5v8h-5z' fill='%23334155' stroke='%23cbd5e1' stroke-width='1.3'/%3E%3Cline x1='11.5' y1='8' x2='11.5' y2='23' stroke='%23fb923c' stroke-width='1.7'/%3E%3Cline x1='16.5' y1='5' x2='16.5' y2='23' stroke='%23f87171' stroke-width='1.7'/%3E%3C/svg%3E" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "../libs/three/build/three.module.js",
+        "three/addons/": "../libs/three/examples/jsm/"
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body data-canvas-theme="dark">
+  <div id="cad-app" class="cad-app">
+    <!-- ============================================================
+         上部 CAD リボンバー (高さ 48px)
+    ============================================================ -->
+    <header id="cad-topbar" class="cad-topbar">
+      <div class="topbar-left">
+        <div class="brand-box" title="ABUTMENT REBAR CAD — 逆T式橋台 3Dパラメトリック配筋CAD（学習・概略検討用）">
+          <svg class="brand-icon" viewBox="0 0 28 28" width="24" height="24" aria-hidden="true">
+            <path d="M3 22h22v3H3z" fill="#38bdf8" opacity="0.9" />
+            <path d="M9 6h10v16H9z" fill="#1e293b" stroke="#94a3b8" stroke-width="1.5" />
+            <path d="M14 4h5v8h-5z" fill="#334155" stroke="#cbd5e1" stroke-width="1.3" />
+            <line x1="11.5" y1="8" x2="11.5" y2="23.5" stroke="#38bdf8" stroke-width="1.6" />
+            <line x1="16.5" y1="6" x2="16.5" y2="23.5" stroke="#ef4444" stroke-width="1.6" />
+            <line x1="5" y1="23.5" x2="23" y2="23.5" stroke="#f97316" stroke-width="1.5" />
+          </svg>
+          <div class="brand-text">
+            <span class="brand-title">ABUTMENT REBAR CAD</span>
+            <span class="brand-sub">逆T式橋台 3D配筋CAD</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-center">
+        <!-- ビューモード切替 -->
+        <div class="tool-group" role="group" aria-label="ビューモード">
+          <button type="button" class="tb-btn" data-view-mode="3d" title="3D単独ビュー">3D単独</button>
+          <button type="button" class="tb-btn is-active" data-view-mode="split" title="3D+2D分割ビュー">3D+2D</button>
+          <button type="button" class="tb-btn" data-view-mode="quad" title="4面図 (第三角法: 正面・側面・平面・3D)">4面図</button>
+          <button type="button" class="tb-btn" data-view-mode="sheet" title="A3配筋図(3枚)・安定計算書プレビュー">A3図面</button>
+        </div>
+
+        <span class="tb-sep" aria-hidden="true"></span>
+
+        <!-- 標準視点 6 ボタン -->
+        <div class="tool-group" role="group" aria-label="標準視点">
+          <button type="button" class="tb-btn" data-cam-preset="iso" title="等角投影 (3D標準視点)">等角</button>
+          <button type="button" class="tb-btn" data-cam-preset="front" title="正面視点">正面</button>
+          <button type="button" class="tb-btn" data-cam-preset="side" title="側面視点">側面</button>
+          <button type="button" class="tb-btn" data-cam-preset="top" title="平面視点">平面</button>
+          <button type="button" class="tb-btn" data-cam-preset="bearing" title="支承座・アンカー拡大">支承座</button>
+          <button type="button" class="tb-btn tb-btn-alert" data-cam-preset="clash" title="干渉箇所へズーム">干渉箇所</button>
+        </div>
+
+        <span class="tb-sep" aria-hidden="true"></span>
+
+        <!-- CAD ツール -->
+        <div class="tool-group" role="group" aria-label="CADツール">
+          <button type="button" id="btn-concrete-mode" class="tb-btn is-active" title="躯体コンクリート透過切替 (透過/実体/線画/非表示)">透過</button>
+          <button type="button" id="btn-color-mode" class="tb-btn" title="鉄筋着色モード切替 (部位別色 / 径別色)">径別色</button>
+          <button type="button" id="btn-theme-toggle" class="tb-btn" title="2D/CAD キャンバス背景切替 (黒図 / 白図)">白図</button>
+          <button type="button" id="btn-measure" class="tb-btn" title="3D 2点間距離計測モード">計測</button>
+          <button type="button" id="btn-loads-3d" class="tb-btn" title="3D外力・土圧・地盤反力分布の表示切替">外力表示</button>
+        </div>
+
+        <span class="tb-sep" aria-hidden="true"></span>
+
+        <!-- 出力クイックボタン -->
+        <div class="tool-group" role="group" aria-label="出力">
+          <button type="button" id="btn-open-compare" class="tb-btn tb-btn-compare" title="経済・施工性・断面余裕の3案を並べて比較">3案比較</button>
+          <button type="button" id="btn-export-xlsx" class="tb-btn tb-btn-accent" title="計算式入り Excel 数量計算書・3案比較表 (.xlsx) を出力">Excel</button>
+          <button type="button" id="btn-export-dxf" class="tb-btn tb-btn-accent" title="A3配筋図 全3枚 DXF (R12互換) を出力">DXF</button>
+          <button type="button" id="btn-export-sfc" class="tb-btn tb-btn-accent" title="SXF Level2 (.sfc) A3配筋図を出力">SFC</button>
+          <button type="button" id="btn-export-csv" class="tb-btn" title="鉄筋加工帳 CSV (BOM付) を出力">CSV</button>
+          <button type="button" id="btn-print-sheet" class="tb-btn" title="A3配筋図・安定計算書をPDF印刷">印刷</button>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="tool-group" role="group" aria-label="パネル開閉">
+          <button type="button" id="btn-toggle-left" class="tb-btn is-active" title="左ドック（設計条件）を開閉">条件</button>
+          <button type="button" id="btn-toggle-right" class="tb-btn is-active" title="右ドック（照査・加工帳）を開閉">照査</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ============================================================
+         メインワークスペース（左ドック / 中央ビューポート / 右ドック）
+    ============================================================ -->
+    <div id="cad-workspace" class="cad-workspace">
+      <!-- ==================== 左ドック: 条件・プリセット・レイヤー ==================== -->
+      <aside id="panel-left" class="dock-panel dock-left" aria-label="設計条件・レイヤー">
+        <!-- マイ橋台・新規作成バー -->
+        <div class="dock-section project-section" id="project-section">
+          <div class="project-action-row">
+            <button type="button" id="btn-new-abutment" class="proj-new-btn" title="計画高・橋幅・支間長・地盤条件から新規橋台を自動設計して作成">
+              ＋ 新規橋台を作成
+            </button>
+            <button type="button" id="btn-save-project" class="proj-mini-btn" title="現在の橋台設計をブラウザに保存">保存</button>
+            <button type="button" id="btn-export-json" class="proj-mini-btn" title="設計データを JSON ファイルで書き出し">JSON↓</button>
+            <button type="button" id="btn-import-json" class="proj-mini-btn" title="保存済み JSON 設計データを読み込み">JSON↑</button>
+            <input type="file" id="input-import-json" accept=".json,application/json" class="is-hidden" />
+          </div>
+          <div class="project-select-row">
+            <select id="select-saved-project" class="proj-select" aria-label="保存済み橋台を選択" title="保存済み橋台の切り替え">
+              <option value="">（プリセット／未保存モデル）</option>
+            </select>
+            <button type="button" id="btn-delete-project" class="proj-mini-btn proj-del-btn" title="選択中の保存済み橋台を削除" disabled>削除</button>
+          </div>
+        </div>
+
+        <div class="dock-section preset-section">
+          <div class="section-head">
+            <span class="section-title">学習・実務シナリオ</span>
+            <span id="preset-status-tag" class="mini-tag">7種</span>
+          </div>
+          <div id="preset-grid" class="preset-grid">
+            <!-- app.js が PRESETS + STABILITY_SCENARIO_PRESET から生成 -->
+          </div>
+        </div>
+
+        <nav class="dock-tabs" role="tablist" aria-label="左パネルタブ">
+          <button type="button" class="dock-tab is-active" data-left-tab="geom" role="tab" aria-selected="true">躯体寸法</button>
+          <button type="button" class="dock-tab" data-left-tab="rebar" role="tab" aria-selected="false">配筋・環境</button>
+          <button type="button" class="dock-tab" data-left-tab="loads" role="tab" aria-selected="false">荷重・地盤</button>
+          <button type="button" class="dock-tab" data-left-tab="layers" role="tab" aria-selected="false">レイヤー・断面</button>
+        </nav>
+
+        <div class="dock-body">
+          <!-- タブ1: 躯体寸法 -->
+          <div id="tab-left-geom" class="tab-pane is-active" role="tabpanel">
+            <div class="ctrl-group">
+              <div class="group-label">フーチング・全体幅 [mm]</div>
+              <div class="slider-row">
+                <div class="slider-head"><span>橋台幅 W</span><span class="val-num" id="val-W">8000</span></div>
+                <input type="range" id="ctrl-W" data-param="W" min="5000" max="12000" step="500" value="8000" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>フーチング幅 Bf</span><span class="val-num" id="val-Bf">4500</span></div>
+                <input type="range" id="ctrl-Bf" data-param="Bf" min="3200" max="6500" step="100" value="4500" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>つま先長 Btoe</span><span class="val-num" id="val-Btoe">1200</span></div>
+                <input type="range" id="ctrl-Btoe" data-param="Btoe" min="600" max="2200" step="100" value="1200" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>フーチング厚 tf</span><span class="val-num" id="val-tf">1100</span></div>
+                <input type="range" id="ctrl-tf" data-param="tf" min="800" max="1800" step="100" value="1100" />
+              </div>
+            </div>
+
+            <div class="ctrl-group">
+              <div class="group-label">竪壁・胸壁 [mm]</div>
+              <div class="slider-row">
+                <div class="slider-head"><span>竪壁厚 ts</span><span class="val-num" id="val-ts">1550</span></div>
+                <input type="range" id="ctrl-ts" data-param="ts" min="900" max="2200" step="50" value="1550" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>竪壁高 Hs</span><span class="val-num" id="val-Hs">3800</span></div>
+                <input type="range" id="ctrl-Hs" data-param="Hs" min="2400" max="6000" step="100" value="3800" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>胸壁高 Hp</span><span class="val-num" id="val-Hp">1600</span></div>
+                <input type="range" id="ctrl-Hp" data-param="Hp" min="1000" max="2600" step="100" value="1600" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>胸壁厚 tp</span><span class="val-num" id="val-tp">500</span></div>
+                <input type="range" id="ctrl-tp" data-param="tp" min="350" max="800" step="50" value="500" />
+              </div>
+            </div>
+
+            <div class="ctrl-group">
+              <div class="group-label">翼壁・支承座 [mm]</div>
+              <div class="slider-row">
+                <div class="slider-head"><span>翼壁長 Lw</span><span class="val-num" id="val-Lw">2200</span></div>
+                <input type="range" id="ctrl-Lw" data-param="Lw" min="0" max="4000" step="100" value="2200" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>翼壁厚 tw</span><span class="val-num" id="val-tw">450</span></div>
+                <input type="range" id="ctrl-tw" data-param="tw" min="300" max="700" step="50" value="450" />
+              </div>
+              <div class="seg-row">
+                <span class="seg-label">支承基数</span>
+                <div class="seg-group" data-seg-param="nBearings">
+                  <button type="button" class="seg-btn is-active" data-val="2">2基</button>
+                  <button type="button" class="seg-btn" data-val="3">3基</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="geom-derived-box" id="geom-derived-info">
+              <span>全高 H: <strong id="drv-H">6500</strong></span>
+              <span>かかと: <strong id="drv-Bheel">1900</strong></span>
+              <span>桁座奥行: <strong id="drv-seat">900</strong></span>
+            </div>
+
+            <div class="ctrl-group">
+              <div class="group-label">基礎形式・場所打ち杭（杭頭定着鉄筋）</div>
+              <div class="seg-row">
+                <span class="seg-label">基礎形式</span>
+                <div class="seg-group" data-seg-param="foundationType">
+                  <button type="button" class="seg-btn is-active" data-val="spread">直接基礎</button>
+                  <button type="button" class="seg-btn" data-val="pile">杭基礎</button>
+                </div>
+              </div>
+              <div id="pile-params-box" class="pile-params-box is-hidden">
+                <div class="seg-row">
+                  <span class="seg-label">杭径 φ</span>
+                  <div class="seg-group" data-seg-param="pileDia">
+                    <button type="button" class="seg-btn" data-val="800">800</button>
+                    <button type="button" class="seg-btn is-active" data-val="1000">1000</button>
+                    <button type="button" class="seg-btn" data-val="1200">1200</button>
+                  </div>
+                </div>
+                <div class="seg-row">
+                  <span class="seg-label">橋軸列数</span>
+                  <div class="seg-group" data-seg-param="pileRowsX">
+                    <button type="button" class="seg-btn is-active" data-val="2">2列</button>
+                    <button type="button" class="seg-btn" data-val="3">3列</button>
+                  </div>
+                </div>
+                <div class="slider-row">
+                  <div class="slider-head"><span>直角方向本数 [本]</span><span class="val-num" id="val-pileColsZ">4</span></div>
+                  <input type="range" id="ctrl-pileColsZ" data-param="pileColsZ" min="2" max="6" step="1" value="4" />
+                </div>
+                <div class="slider-row">
+                  <div class="slider-head"><span>杭頭鉄筋定着長 [mm]</span><span class="val-num" id="val-pileRebarEmbed">850</span></div>
+                  <input type="range" id="ctrl-pileRebarEmbed" data-param="pileRebarEmbed" min="600" max="1200" step="50" value="850" />
+                </div>
+                <div class="slider-row">
+                  <div class="slider-head"><span>積算用 想定杭長 [m]</span><span class="val-num" id="val-pileDesignLenM">12</span></div>
+                  <input type="range" id="ctrl-pileDesignLenM" data-param="pileDesignLenM" min="5" max="30" step="1" value="12" />
+                </div>
+              </div>
+            </div>
+
+            <div class="ctrl-group">
+              <div class="group-label">3D 障害物・鉄筋局部回避（逃げ筋）</div>
+              <label class="bool-toggle-row">
+                <input type="checkbox" id="ctrl-unseatingBox" data-bool-param="unseatingBox" />
+                <span>落橋防止 胸壁貫通孔(φ150)＋背面定着箱抜き</span>
+              </label>
+              <label class="bool-toggle-row">
+                <input type="checkbox" id="ctrl-drainPipes" data-bool-param="drainPipes" />
+                <span>竪壁 水抜きパイプ φ100（貫通3箇所）</span>
+              </label>
+              <label class="bool-toggle-row bool-toggle-accent">
+                <input type="checkbox" id="ctrl-avoidObstacles" data-bool-param="avoidObstacles" />
+                <span>アンカー・杭固定で鉄筋側のみ局部回避</span>
+              </label>
+              <div id="avoidance-status-note" class="avoidance-mini-note is-hidden"></div>
+            </div>
+          </div>
+
+          <!-- タブ2: 配筋・環境 -->
+          <div id="tab-left-rebar" class="tab-pane" role="tabpanel">
+            <div class="ctrl-group">
+              <div class="group-label">かぶり・環境条件</div>
+              <div class="slider-row">
+                <div class="slider-head"><span>純かぶり厚さ c [mm]</span><span class="val-num" id="val-cover">80</span></div>
+                <input type="range" id="ctrl-cover" data-param="cover" min="50" max="120" step="5" value="80" />
+              </div>
+              <div class="seg-row">
+                <span class="seg-label">環境区分</span>
+                <div class="seg-group" data-seg-param="envType">
+                  <button type="button" class="seg-btn is-active" data-val="normal">一般(70)</button>
+                  <button type="button" class="seg-btn" data-val="coastal">塩害(90)</button>
+                </div>
+              </div>
+              <div class="seg-row">
+                <span class="seg-label">粗骨材最大</span>
+                <div class="seg-group" data-seg-param="aggregateMax">
+                  <button type="button" class="seg-btn" data-val="20">20mm</button>
+                  <button type="button" class="seg-btn is-active" data-val="25">25mm</button>
+                  <button type="button" class="seg-btn" data-val="40">40mm</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="ctrl-group">
+              <div class="group-label">竪壁主鉄筋 (S1 / S2)</div>
+              <div class="select-row">
+                <label for="ctrl-mainDia">主鉄筋径</label>
+                <select id="ctrl-mainDia" data-param="mainDia">
+                  <option value="19">D19</option>
+                  <option value="22">D22</option>
+                  <option value="25">D25</option>
+                  <option value="29" selected>D29</option>
+                  <option value="32">D32</option>
+                </select>
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>主鉄筋ピッチ [mm]</span><span class="val-num" id="val-mainPitch">150</span></div>
+                <input type="range" id="ctrl-mainPitch" data-param="mainPitch" min="100" max="250" step="25" value="150" />
+              </div>
+              <div class="seg-row">
+                <span class="seg-label">背面主筋段数</span>
+                <div class="seg-group" data-seg-param="mainLayers">
+                  <button type="button" class="seg-btn is-active" data-val="1">1段配筋</button>
+                  <button type="button" class="seg-btn" data-val="2">2段配筋</button>
+                </div>
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>段落し比</span><span class="val-num" id="val-cutoffRatio">0.55</span></div>
+                <input type="range" id="ctrl-cutoffRatio" data-param="cutoffRatio" min="0.40" max="1.00" step="0.05" value="0.55" />
+              </div>
+            </div>
+
+            <div class="ctrl-group">
+              <div class="group-label">フーチング・配力筋・翼壁・アンカー</div>
+              <div class="select-row">
+                <label for="ctrl-footDia">フーチング主筋径</label>
+                <select id="ctrl-footDia" data-param="footDia">
+                  <option value="19">D19</option>
+                  <option value="22">D22</option>
+                  <option value="25" selected>D25</option>
+                  <option value="29">D29</option>
+                  <option value="32">D32</option>
+                </select>
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>フーチングピッチ [mm]</span><span class="val-num" id="val-footPitch">150</span></div>
+                <input type="range" id="ctrl-footPitch" data-param="footPitch" min="100" max="250" step="25" value="150" />
+              </div>
+              <div class="select-row">
+                <label for="ctrl-distDia">配力筋・帯鉄筋径</label>
+                <select id="ctrl-distDia" data-param="distDia">
+                  <option value="13">D13</option>
+                  <option value="16" selected>D16</option>
+                  <option value="19">D19</option>
+                </select>
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>配力筋ピッチ [mm]</span><span class="val-num" id="val-distPitch">200</span></div>
+                <input type="range" id="ctrl-distPitch" data-param="distPitch" min="125" max="300" step="25" value="200" />
+              </div>
+              <div class="select-row">
+                <label for="ctrl-wingDia">翼壁主鉄筋径</label>
+                <select id="ctrl-wingDia" data-param="wingDia">
+                  <option value="16">D16</option>
+                  <option value="19">D19</option>
+                  <option value="22" selected>D22</option>
+                  <option value="25">D25</option>
+                </select>
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>支承アンカー Z調整 [mm]</span><span class="val-num" id="val-anchorShiftZ">0</span></div>
+                <input type="range" id="ctrl-anchorShiftZ" data-param="anchorShiftZ" min="-120" max="120" step="10" value="0" />
+              </div>
+            </div>
+          </div>
+
+          <!-- タブ3: 荷重・地盤（安定計算条件） -->
+          <div id="tab-left-loads" class="tab-pane" role="tabpanel">
+            <div class="ctrl-group">
+              <div class="group-label">設計荷重ケース・支承条件</div>
+              <div class="seg-row">
+                <span class="seg-label">荷重ケース</span>
+                <div class="seg-group" data-stab-seg="loadCase">
+                  <button type="button" class="seg-btn is-active" data-val="normal">常時</button>
+                  <button type="button" class="seg-btn" data-val="seismic">地震時 L1</button>
+                </div>
+              </div>
+              <div class="slider-row" id="row-stab-kh">
+                <div class="slider-head"><span>設計水平震度 kh</span><span class="val-num" id="val-stab-kh">0.00</span></div>
+                <input type="range" id="ctrl-stab-kh" data-stab-param="kh" min="0.00" max="0.35" step="0.01" value="0.20" disabled />
+              </div>
+              <div class="seg-row">
+                <span class="seg-label">支承条件</span>
+                <div class="seg-group" data-stab-seg="bearingType">
+                  <button type="button" class="seg-btn is-active" data-val="fixed">固定支承</button>
+                  <button type="button" class="seg-btn" data-val="movable">可動支承</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="ctrl-group">
+              <div class="group-label">上部工反力・背面活荷重</div>
+              <div class="slider-row">
+                <div class="slider-head"><span>上部工死荷重 Rd [kN]</span><span class="val-num" id="val-stab-Rd">2800</span></div>
+                <input type="range" id="ctrl-stab-Rd" data-stab-param="Rd" min="500" max="8000" step="100" value="2800" />
+              </div>
+              <div class="slider-row" id="row-stab-Rl">
+                <div class="slider-head"><span>上部工活荷重 Rl [kN]</span><span class="val-num" id="val-stab-Rl">900</span></div>
+                <input type="range" id="ctrl-stab-Rl" data-stab-param="Rl" min="0" max="3000" step="100" value="900" />
+              </div>
+              <div class="slider-row" id="row-stab-qSurcharge">
+                <div class="slider-head"><span>背面路面活荷重 q [kN/m²]</span><span class="val-num" id="val-stab-qSurcharge">10</span></div>
+                <input type="range" id="ctrl-stab-qSurcharge" data-stab-param="qSurcharge" min="0" max="20" step="1" value="10" />
+              </div>
+            </div>
+
+            <div class="ctrl-group">
+              <div class="group-label">裏込め土・地下水・基礎地盤</div>
+              <div class="slider-row">
+                <div class="slider-head"><span>内部摩擦角 φ [°]</span><span class="val-num" id="val-stab-phi">30</span></div>
+                <input type="range" id="ctrl-stab-phi" data-stab-param="phi" min="25" max="40" step="1" value="30" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>土の単位重量 γs [kN/m³]</span><span class="val-num" id="val-stab-gammaSoil">19.0</span></div>
+                <input type="range" id="ctrl-stab-gammaSoil" data-stab-param="gammaSoil" min="17.0" max="21.0" step="0.5" value="19.0" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>地下水位比 Hw/H</span><span class="val-num" id="val-stab-waterRatio">0.00</span></div>
+                <input type="range" id="ctrl-stab-waterRatio" data-stab-param="waterRatio" min="0.00" max="0.80" step="0.05" value="0.00" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>基礎底面摩擦係数 μ</span><span class="val-num" id="val-stab-muBase">0.60</span></div>
+                <input type="range" id="ctrl-stab-muBase" data-stab-param="muBase" min="0.40" max="0.75" step="0.05" value="0.60" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>許容地盤支持力度 qa [kN/m²]</span><span class="val-num" id="val-stab-qaAllow">350</span></div>
+                <input type="range" id="ctrl-stab-qaAllow" data-stab-param="qaAllow" min="150" max="800" step="25" value="350" />
+              </div>
+            </div>
+
+            <div class="ctrl-group">
+              <div class="group-label">落橋防止・桁かかり長条件（道示V参考）</div>
+              <div class="slider-row">
+                <div class="slider-head"><span>上部工支間長 L [m]</span><span class="val-num" id="val-stab-spanL">30</span></div>
+                <input type="range" id="ctrl-stab-spanL" data-stab-param="spanL" min="10" max="80" step="5" value="30" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>桁端遊間 g [mm]</span><span class="val-num" id="val-stab-girderGap">100</span></div>
+                <input type="range" id="ctrl-stab-girderGap" data-stab-param="girderGap" min="50" max="200" step="10" value="100" />
+              </div>
+              <div class="seg-row">
+                <span class="seg-label">地盤種別</span>
+                <div class="seg-group" data-stab-seg="soilClass">
+                  <button type="button" class="seg-btn" data-val="I">I種</button>
+                  <button type="button" class="seg-btn is-active" data-val="II">II種</button>
+                  <button type="button" class="seg-btn" data-val="III">III種</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- タブ4: レイヤー・断面・4Dステップ -->
+          <div id="tab-left-layers" class="tab-pane" role="tabpanel">
+            <div class="ctrl-group">
+              <div class="group-label">組立ステップ 4D シミュレーション</div>
+              <div class="step-header">
+                <span id="step-label-text" class="step-name">Step 6/6: 支承座・アンカー</span>
+                <button type="button" id="btn-play-step" class="mini-btn">▶ 自動再生</button>
+              </div>
+              <input type="range" id="ctrl-build-step" min="1" max="6" step="1" value="6" />
+              <div class="step-ticks" aria-hidden="true">
+                <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span>
+              </div>
+            </div>
+
+            <div class="ctrl-group">
+              <div class="group-label">断面スライス（3D / 2D連動）</div>
+              <div class="seg-group full-width" id="clip-axis-group">
+                <button type="button" class="seg-btn is-active" data-clip-axis="none">OFF</button>
+                <button type="button" class="seg-btn" data-clip-axis="x">X軸</button>
+                <button type="button" class="seg-btn" data-clip-axis="y">Y軸</button>
+                <button type="button" class="seg-btn" data-clip-axis="z">Z軸</button>
+              </div>
+              <div class="slider-row mt-6">
+                <div class="slider-head"><span>切断位置</span><span class="val-num" id="val-clip-ratio">50%</span></div>
+                <input type="range" id="ctrl-clip-ratio" min="5" max="95" step="1" value="50" disabled />
+              </div>
+            </div>
+
+            <div class="ctrl-group">
+              <div class="group-label">躯体コンクリート表示</div>
+              <div class="seg-group full-width" id="concrete-mode-group">
+                <button type="button" class="seg-btn is-active" data-conc-mode="xray">透過</button>
+                <button type="button" class="seg-btn" data-conc-mode="solid">実体</button>
+                <button type="button" class="seg-btn" data-conc-mode="wire">線画</button>
+                <button type="button" class="seg-btn" data-conc-mode="hidden">非表示</button>
+              </div>
+            </div>
+
+            <div class="ctrl-group">
+              <div class="group-label-row">
+                <span class="group-label">CAD レイヤー管理 (9層)</span>
+                <div class="mini-btn-group">
+                  <button type="button" id="btn-layers-all" class="mini-btn">全ON</button>
+                  <button type="button" id="btn-layers-rebar" class="mini-btn">鉄筋のみ</button>
+                </div>
+              </div>
+              <div id="layer-list" class="layer-list">
+                <!-- app.js が LAYERS から生成 -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- ==================== 中央マルチビューポート ==================== -->
+      <main id="cad-viewport" class="cad-viewport" data-view-mode="split">
+        <!-- 4面図用 左上: 正面図（第三角法） -->
+        <section id="pane-quad-front" class="vp-pane vp-2d-quad" aria-label="正面図">
+          <canvas id="canvas-quad-front" class="cad-2d-canvas"></canvas>
+        </section>
+
+        <!-- 4面図用 右上: 側面断面図（第三角法） -->
+        <section id="pane-quad-section" class="vp-pane vp-2d-quad" aria-label="側面断面図">
+          <canvas id="canvas-quad-section" class="cad-2d-canvas"></canvas>
+        </section>
+
+        <!-- 4面図用 左下: 平面図（第三角法・正面図と幅Z整列） -->
+        <section id="pane-quad-plan" class="vp-pane vp-2d-quad" aria-label="平面図">
+          <canvas id="canvas-quad-plan" class="cad-2d-canvas"></canvas>
+        </section>
+
+        <!-- 3D CAD ビューコンテナ（4面図では右下） -->
+        <section id="pane-3d" class="vp-pane vp-3d" aria-label="3D配筋ビューポート">
+          <div id="canvas-3d-host" class="canvas-3d-host"></div>
+
+          <!-- 左上 HUD: ビュータイトル＆状態チップ -->
+          <div class="hud-tl">
+            <span class="hud-chip hud-title-chip">3D 配筋モデル</span>
+            <span id="hud-mode-chip" class="hud-chip hud-sub-chip">透過・Step 6/6</span>
+          </div>
+
+          <!-- 左上 HUD 直下: 3D カラー凡例チップ（部位別/径別色と自動連動） -->
+          <div id="hud-3d-legend" class="hud-3d-legend" aria-label="3D配筋カラー凡例"></div>
+
+          <!-- 右上 HUD: 干渉クイックジャンプバッジ -->
+          <div class="hud-tr">
+            <button type="button" id="hud-clash-badge" class="hud-clash-btn is-ok" title="クリックで干渉箇所へズーム">
+              干渉 0件
+            </button>
+          </div>
+
+          <!-- 上中央 HUD: 2点計測結果バー -->
+          <div id="hud-measure-bar" class="hud-measure-bar is-hidden">
+            <span id="hud-measure-text">計測モード：3D上の2点をクリックしてください</span>
+            <button type="button" id="btn-measure-clear" class="hud-mini-btn">クリア</button>
+          </div>
+
+          <!-- 左下 HUD: ホバー鉄筋インスペクタ -->
+          <div id="hud-hover-bar" class="hud-hover-bar is-hidden">
+            <span id="hud-hover-mark" class="hover-mark-pill">S1a</span>
+            <span id="hud-hover-desc" class="hover-desc">竪壁背面主鉄筋 D29・L=6,340mm</span>
+          </div>
+
+          <!-- 右下 HUD: 操作ヒント -->
+          <div class="hud-br">
+            <span class="hud-hint">左ドラッグ:回転 / 右ドラッグ:移動 / ホイール:拡大</span>
+          </div>
+        </section>
+
+        <!-- Split モード用 2D メイン図面ペイン -->
+        <section id="pane-2d-main" class="vp-pane vp-2d-main" aria-label="2D CAD配筋図">
+          <div class="pane-2d-header">
+            <div class="view2d-tabs" role="tablist" aria-label="2D図面切替">
+              <button type="button" class="v2d-tab is-active" data-2d-view="section" role="tab" aria-selected="true">側面断面図</button>
+              <button type="button" class="v2d-tab" data-2d-view="front" role="tab" aria-selected="false">正面図</button>
+              <button type="button" class="v2d-tab" data-2d-view="plan" role="tab" aria-selected="false">平面図</button>
+            </div>
+            <div class="pane-2d-actions">
+              <button type="button" id="btn-2d-theme-inline" class="mini-btn" title="黒背景CAD / 白紙印刷切替">白図切替</button>
+            </div>
+          </div>
+          <div class="pane-2d-canvas-wrap">
+            <canvas id="canvas-2d-main" class="cad-2d-canvas"></canvas>
+          </div>
+        </section>
+
+        <!-- Sheet モード用 A3配筋図・安定計算書ビューアペイン -->
+        <section id="viewport-sheet" class="vp-pane vp-sheet" aria-label="A3配筋図・安定計算書ビューア">
+          <div class="sheet-toolbar">
+            <div class="sheet-tabs" role="tablist" aria-label="図面・計算書シート切替">
+              <button type="button" class="sheet-tab is-active" data-sheet-id="general" role="tab" aria-selected="true">① 一般配筋図(1/3)</button>
+              <button type="button" class="sheet-tab" data-sheet-id="schedule" role="tab" aria-selected="false">② 鉄筋加工図・材料表(2/3)</button>
+              <button type="button" class="sheet-tab" data-sheet-id="detail" role="tab" aria-selected="false">③ 翼壁・支承座詳細(3/3)</button>
+              <button type="button" class="sheet-tab" data-sheet-id="report" role="tab" aria-selected="false">📄 安定計算書</button>
+            </div>
+
+            <div class="sheet-controls">
+              <div class="sheet-view-tools" id="sheet-drawing-tools" aria-label="図面表示設定">
+                <div class="sheet-zoom-group" role="group" aria-label="図面ズーム">
+                  <button type="button" id="btn-sheet-zoom-out" class="sh-btn sh-btn-icon" title="縮小 (ホイール下)">−</button>
+                  <button type="button" id="btn-sheet-zoom-fit" class="sh-btn sh-zoom-readout" title="画面にフィット表示 (100%)">フィット 100%</button>
+                  <button type="button" id="btn-sheet-zoom-in" class="sh-btn sh-btn-icon" title="拡大 (ホイール上)">＋</button>
+                </div>
+                <select id="ctrl-sheet-palette" class="sh-select" aria-label="図面配色切替" title="A3図面の配色テーマ切替">
+                  <option value="cad-light" selected>白地カラー</option>
+                  <option value="cad-dark">黒地CAD</option>
+                  <option value="mono-print">白黒印刷</option>
+                </select>
+              </div>
+
+              <div class="sheet-export-tools" role="group" aria-label="図面・計算書クイック出力">
+                <button type="button" id="btn-sheet-print" class="sh-btn sh-btn-primary" title="A3横PDF印刷（図面時は全3枚、計算書時は計算書＋付図3枚セット印刷）">A3 PDF印刷</button>
+                <button type="button" id="btn-sheet-sfc" class="sh-btn sh-btn-accent" title="SXF Level 2 形式 (.sfc・簡易出力) を保存">SFC保存</button>
+                <button type="button" id="btn-sheet-dxf" class="sh-btn" title="A3配筋図 全3枚 DXF (R12互換) を保存">DXF保存</button>
+                <button type="button" id="btn-sheet-html" class="sh-btn" title="安定計算書＋付図A3配筋図3枚セットを自己完結HTMLで保存">セットHTML保存</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="sheet-stage-wrap" id="sheet-stage-wrap">
+            <!-- 図面3シート表示ステージ (ズーム・ドラッグパン対応) -->
+            <div id="sheet-svg-stage" class="sheet-svg-stage">
+              <div id="sheet-paper-frame" class="sheet-paper-frame" data-palette="cad-light"></div>
+              <div class="sheet-stage-hint" id="sheet-stage-hint">
+                ホイール: 拡大縮小 (50%〜350%) / ドラッグ: 移動 / ダブルクリック: フィット
+              </div>
+            </div>
+
+            <!-- 安定計算書ドキュメントコンテナ (スクロール対応) -->
+            <div id="sheet-report-stage" class="sheet-report-stage is-hidden">
+              <div id="sheet-report-host" class="sheet-report-host"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- ==================== 右ドック: 照査・干渉・加工帳・CAD出力 ==================== -->
+      <aside id="panel-right" class="dock-panel dock-right" aria-label="照査・鉄筋加工帳・CAD出力">
+        <!-- 総合判定バナー -->
+        <div id="overall-banner" class="overall-banner is-ok">
+          <div class="overall-badge" id="overall-badge">OK</div>
+          <div class="overall-info">
+            <div class="overall-title" id="overall-title">全照査項目 適合</div>
+            <div class="overall-sub" id="overall-sub">干渉 0件・かぶり OK・あき OK</div>
+          </div>
+        </div>
+
+        <nav class="dock-tabs" role="tablist" aria-label="右パネルタブ">
+          <button type="button" class="dock-tab is-active" data-right-tab="check" role="tab" aria-selected="true">照査・干渉</button>
+          <button type="button" class="dock-tab" data-right-tab="stability" role="tab" aria-selected="false">安定計算</button>
+          <button type="button" class="dock-tab" data-right-tab="barlist" role="tab" aria-selected="false">鉄筋加工帳</button>
+          <button type="button" class="dock-tab" data-right-tab="cad" role="tab" aria-selected="false">CAD出力</button>
+        </nav>
+
+        <div class="dock-body">
+          <!-- タブ1: 照査・干渉 -->
+          <div id="tab-right-check" class="tab-pane is-active" role="tabpanel">
+            <!-- ① 3D 干渉チェックカード -->
+            <div class="check-card" id="card-clash">
+              <div class="card-head">
+                <span class="card-title">① 3D 鉄筋・アンカー干渉チェック</span>
+                <span id="badge-clash" class="status-pill is-ok">0件 OK</span>
+              </div>
+              <p id="summary-clash" class="card-summary">干渉は検出されていません。</p>
+              <div id="clash-category-chips" class="clash-cat-chips is-hidden" aria-label="干渉部位別内訳"></div>
+              <div id="clash-diag-hint" class="clash-diag-hint is-hidden"></div>
+              <div class="clash-actions">
+                <button type="button" id="btn-auto-resolve" class="action-btn action-btn-primary" disabled title="干渉原因と固定条件を確認し、局部逃げ筋・配筋見直し・躯体寸法の3方針とトレードオフを比較検討します">
+                  修正方針を検討する
+                </button>
+                <button type="button" id="btn-focus-clash-first" class="action-btn" disabled>
+                  干渉箇所を見る
+                </button>
+              </div>
+              <div id="avoidance-badge-bar" class="avoidance-badge-bar is-hidden"></div>
+              <div id="remediation-revert-row" class="remediation-revert-row is-hidden">
+                <button type="button" id="btn-revert-remediation" class="action-btn remediation-revert-btn" title="適用前の干渉状態へ戻し、別の修正方針や手動調整を試せます">
+                  適用前に戻して別案を試す
+                </button>
+              </div>
+              <div id="clash-list" class="clash-list">
+                <!-- app.js が動的生成 -->
+              </div>
+            </div>
+
+            <!-- ② かぶり厚さ照査カード -->
+            <div class="check-card" id="card-cover">
+              <div class="card-head">
+                <span class="card-title">② 純かぶり厚さ照査</span>
+                <span id="badge-cover" class="status-pill is-ok">OK</span>
+              </div>
+              <div class="kv-grid">
+                <div class="kv-item"><span>実際かぶり</span><strong id="val-cover-actual">80 mm</strong></div>
+                <div class="kv-item"><span>必要かぶり</span><strong id="val-cover-req">70 mm</strong></div>
+              </div>
+              <p id="summary-cover" class="card-summary">一般環境（必要70mm）に対し適合。</p>
+            </div>
+
+            <!-- ③ 最小あき・施工性照査カード -->
+            <div class="check-card" id="card-spacing">
+              <div class="card-head">
+                <span class="card-title">③ 最小あき・施工性照査</span>
+                <span id="badge-spacing" class="status-pill is-ok">OK</span>
+              </div>
+              <div class="kv-grid">
+                <div class="kv-item"><span>主筋純あき</span><strong id="val-spacing-clear">118 mm</strong></div>
+                <div class="kv-item"><span>必要最小あき</span><strong id="val-spacing-req">43 mm</strong></div>
+                <div class="kv-item"><span>バイブレーター(60mm)</span><strong id="val-spacing-vib">挿入可</strong></div>
+                <div class="kv-item"><span>2段配筋あき</span><strong id="val-spacing-l2">—</strong></div>
+              </div>
+              <p id="summary-spacing" class="card-summary">鉄筋純あき・締固め作業性を確保。</p>
+            </div>
+
+            <!-- ④ 概算数量＆鉄筋比カード -->
+            <div class="check-card" id="card-ratio">
+              <div class="card-head">
+                <span class="card-title">④ 概算数量・単位鉄筋量</span>
+                <span id="badge-ratio" class="status-pill is-ok">適正</span>
+              </div>
+              <div class="qty-kpi-grid">
+                <div class="qty-kpi">
+                  <span class="kpi-label">コンクリート量</span>
+                  <strong class="kpi-val" id="val-conc-vol">112.4 m³</strong>
+                </div>
+                <div class="qty-kpi">
+                  <span class="kpi-label">鉄筋総質量</span>
+                  <strong class="kpi-val" id="val-rebar-ton">10.85 t</strong>
+                </div>
+                <div class="qty-kpi">
+                  <span class="kpi-label">単位鉄筋量</span>
+                  <strong class="kpi-val" id="val-rebar-ratio">96.5 kg/m³</strong>
+                </div>
+                <div class="qty-kpi">
+                  <span class="kpi-label">支承アンカー</span>
+                  <strong class="kpi-val" id="val-anchor-cnt">8 本</strong>
+                </div>
+              </div>
+              <div class="vol-breakdown" id="vol-breakdown">
+                <!-- 部位別コンクリート量 -->
+              </div>
+              <p id="summary-ratio" class="card-summary">目安範囲 (65〜140 kg/m³) 内。</p>
+            </div>
+
+            <div class="disclaimer-box">
+              <strong>【学習・概略検討用参考モデル】</strong>
+              <p>
+                ※本3Dモデル・A3配筋図・安定計算は個人の学習・概略検討用の参考モデルであり、実務の設計・施工には道路橋示方書等の公的基準に基づく専門検討が必要です。
+              </p>
+            </div>
+          </div>
+
+          <!-- タブ2: 安定計算・断面照査 -->
+          <div id="tab-right-stability" class="tab-pane" role="tabpanel">
+            <!-- 総合判定ヘッダカード -->
+            <div class="check-card stab-summary-card" id="stab-summary-card">
+              <div class="card-head">
+                <span class="card-title" id="stab-case-label">常時 安定・断面照査</span>
+                <span id="stab-overall-pill" class="status-pill is-ok">総合 OK</span>
+              </div>
+              <div class="stab-meta-row" id="stab-epc-meta">
+                <span>土圧係数 Ka: <strong id="stab-k-val">0.297</strong></span>
+                <span>壁面摩擦角 δ: <strong id="stab-delta-val">15.0°</strong></span>
+                <span>σsa: <strong id="stab-sigmasa-val">180</strong></span>
+              </div>
+              <div id="stab-warnings" class="stab-warn-box is-hidden"></div>
+            </div>
+
+            <!-- ① 3大安定照査カード -->
+            <div class="check-card" id="card-stab-3checks">
+              <div class="card-head">
+                <span class="card-title">① 3大安定照査（滑動・転倒・支持力）</span>
+                <span id="stab-3checks-pill" class="status-pill is-ok">OK</span>
+              </div>
+
+              <!-- 滑動 -->
+              <div class="stab-metric-row">
+                <div class="stab-metric-head">
+                  <span class="stab-metric-name">滑動安全率 Fs</span>
+                  <span class="stab-metric-val"><strong id="stab-fs-val">2.10</strong> / 許容 <span id="stab-fs-allow">1.50</span></span>
+                  <span id="stab-fs-pill" class="status-pill is-ok">OK</span>
+                </div>
+                <div class="stab-gauge-track"><div id="stab-fs-bar" class="stab-gauge-fill is-ok" style="width: 72%"></div></div>
+              </div>
+
+              <!-- 転倒 -->
+              <div class="stab-metric-row">
+                <div class="stab-metric-head">
+                  <span class="stab-metric-name">転倒偏心量 |e|</span>
+                  <span class="stab-metric-val"><strong id="stab-e-val">0.32m</strong> / 許容 <span id="stab-e-allow">0.75m</span></span>
+                  <span id="stab-e-pill" class="status-pill is-ok">OK</span>
+                </div>
+                <div class="stab-gauge-track"><div id="stab-e-bar" class="stab-gauge-fill is-ok" style="width: 43%"></div></div>
+                <div class="stab-metric-sub">
+                  <span>転倒安全率 Fo: <strong id="stab-fo-val">3.45</strong></span>
+                  <span id="stab-uplift-note" class="stab-uplift-note">全幅圧縮</span>
+                </div>
+              </div>
+
+              <!-- 支持力 -->
+              <div class="stab-metric-row">
+                <div class="stab-metric-head">
+                  <span class="stab-metric-name">地盤支持力 qmax</span>
+                  <span class="stab-metric-val"><strong id="stab-qmax-val">185</strong> / 許容 <span id="stab-qa-val">350</span> kN/m²</span>
+                  <span id="stab-q-pill" class="status-pill is-ok">OK</span>
+                </div>
+                <div class="stab-gauge-track"><div id="stab-q-bar" class="stab-gauge-fill is-ok" style="width: 53%"></div></div>
+                <div class="stab-metric-sub">
+                  <span>qmin: <strong id="stab-qmin-val">42</strong> kN/m²</span>
+                  <span>接地幅 Beff: <strong id="stab-beff-val">4.50m</strong></span>
+                </div>
+              </div>
+            </div>
+
+            <!-- ② 桁かかり長 SE・桁座照査カード（道示V落橋防止参考） -->
+            <div class="check-card" id="card-stab-seat">
+              <div class="card-head">
+                <span class="card-title">② 桁かかり長 SE・桁座照査</span>
+                <span id="stab-seat-pill" class="status-pill is-ok">OK</span>
+              </div>
+
+              <div class="stab-metric-row">
+                <div class="stab-metric-head">
+                  <span class="stab-metric-name">有効桁かかり長 SE</span>
+                  <span class="stab-metric-val"><strong id="stab-se-val">950mm</strong> / 必要 <span id="stab-se-req">850mm</span></span>
+                  <span id="stab-se-pill" class="status-pill is-ok">OK</span>
+                </div>
+                <div class="stab-gauge-track"><div id="stab-se-bar" class="stab-gauge-fill is-ok" style="width: 89%"></div></div>
+                <div class="stab-metric-sub">
+                  <span>桁座奥行 / 遊間: <strong id="stab-seat-depth">1050 / g=100mm</strong></span>
+                  <span>下限 SEM: <strong id="stab-sem-val">850mm</strong></span>
+                </div>
+              </div>
+
+              <div class="stab-metric-row">
+                <div class="stab-metric-head">
+                  <span class="stab-metric-name">支承台座 縁端余裕</span>
+                  <span class="stab-metric-val">前 <strong id="stab-edge-f">196</strong> / 後 <strong id="stab-edge-b">154</strong> mm</span>
+                  <span id="stab-edge-pill" class="status-pill is-ok">OK</span>
+                </div>
+                <div class="stab-metric-sub">
+                  <span>基準: 前 ≥150 / 後 ≥100mm</span>
+                  <span id="stab-disp-note">uG=113 + uR=150mm</span>
+                </div>
+              </div>
+
+              <p id="stab-seat-summary" class="stab-rec-note">桁かかり長・桁座縁端は適合しています。</p>
+              <button type="button" id="btn-apply-rec-seat" class="action-btn action-btn-primary stab-apply-btn" disabled>
+                必要桁かかり長を満たす竪壁厚へ自動調整
+              </button>
+            </div>
+
+            <!-- ③ 配筋CAD連動 断面照査カード -->
+            <div class="check-card" id="card-stab-sections">
+              <div class="card-head">
+                <span class="card-title">③ 配筋CAD連動 断面照査</span>
+                <span id="stab-sec-overall-pill" class="status-pill is-ok">OK</span>
+              </div>
+
+              <div class="stab-sec-list" id="stab-sec-list">
+                <!-- app.js が竪壁・つま先版・かかと版を動的更新 -->
+              </div>
+
+              <p id="stab-rec-summary" class="stab-rec-note">全断面OKのため配筋変更は不要です。</p>
+              <button type="button" id="btn-apply-rec-rebar" class="action-btn action-btn-primary stab-apply-btn" disabled>
+                必要鉄筋量に合わせて配筋を自動更新
+              </button>
+            </div>
+
+            <!-- ④ 荷重・モーメント集計テーブル -->
+            <div class="check-card" id="card-stab-forces">
+              <div class="card-head">
+                <span class="card-title">④ 荷重・モーメント集計</span>
+                <span class="stab-unit-tag">[kN/m, m, kN·m/m]</span>
+              </div>
+              <div class="kv-grid stab-force-kpi">
+                <div class="kv-item"><span>鉛直荷重 ΣV</span><strong id="stab-sum-v">— kN/m</strong></div>
+                <div class="kv-item"><span>水平荷重 ΣH</span><strong id="stab-sum-h">— kN/m</strong></div>
+                <div class="kv-item"><span>抵抗モーメント Mr</span><strong id="stab-sum-mr">— kN·m/m</strong></div>
+                <div class="kv-item"><span>転倒モーメント Mo</span><strong id="stab-sum-mo">— kN·m/m</strong></div>
+              </div>
+              <div class="table-wrap stab-force-table-wrap">
+                <table class="cad-table stab-forces-table" id="stab-forces-table">
+                  <colgroup>
+                    <col class="col-force-name" />
+                    <col class="col-force-val" />
+                    <col class="col-force-arm" />
+                    <col class="col-force-mom" />
+                  </colgroup>
+                  <thead>
+                    <tr>
+                      <th>項目</th>
+                      <th class="num">荷重</th>
+                      <th class="num">腕長</th>
+                      <th class="num">M</th>
+                    </tr>
+                  </thead>
+                  <tbody id="stab-forces-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="disclaimer-box">
+              <strong>【簡易安定計算モデルについての注意】</strong>
+              <p>
+                ※個人の学習・概略検討用の簡易安定計算・断面照査モデルであり、実務設計の最終照査には道路橋示方書等に基づく専門検討が必要です。
+              </p>
+            </div>
+          </div>
+
+          <!-- タブ3: 鉄筋加工帳 -->
+          <div id="tab-right-barlist" class="tab-pane" role="tabpanel">
+            <div class="barlist-hint-row">
+              <span>行クリックで 3D・2D の該当鉄筋を強調表示</span>
+              <button type="button" id="btn-clear-highlight" class="mini-btn is-hidden">解除</button>
+            </div>
+            <div class="table-wrap">
+              <table class="cad-table" id="barlist-table">
+                <thead>
+                  <tr>
+                    <th>記号</th>
+                    <th>部位</th>
+                    <th>径</th>
+                    <th class="num">本数</th>
+                    <th class="num">加工長</th>
+                    <th class="num">質量(kg)</th>
+                  </tr>
+                </thead>
+                <tbody id="barlist-tbody"></tbody>
+                <tfoot id="barlist-tfoot"></tfoot>
+              </table>
+            </div>
+
+            <div class="sub-block-title">鉄筋径別 集計サマリー</div>
+            <div class="table-wrap">
+              <table class="cad-table" id="dia-summary-table">
+                <thead>
+                  <tr>
+                    <th>呼び径</th>
+                    <th class="num">本数</th>
+                    <th class="num">総延長(m)</th>
+                    <th class="num">総質量(kg)</th>
+                  </tr>
+                </thead>
+                <tbody id="dia-summary-tbody"></tbody>
+                <tfoot id="dia-summary-tfoot"></tfoot>
+              </table>
+            </div>
+          </div>
+
+          <!-- タブ4: CAD出力 -->
+          <div id="tab-right-cad" class="tab-pane" role="tabpanel">
+            <!-- カード1: Excel数量計算書 & A3配筋図・安定計算書 -->
+            <div class="check-card">
+              <div class="card-head">
+                <span class="card-title">数量計算書 Excel (.xlsx)・A3配筋図・計算書</span>
+                <span class="status-pill is-info">数式入 / A3</span>
+              </div>
+              <div class="export-btn-stack">
+                <button type="button" id="btn-cad-xlsx" class="action-btn action-btn-excel" title="計算式入り Excel 数量計算書・3案比較表 (.xlsx / 4シート・ライブ数式入り)">
+                  Excel 数量計算書・3案比較 (.xlsx)
+                </button>
+                <button type="button" id="btn-cad-open-compare" class="action-btn">
+                  3案比較（経済・施工性・断面余裕）を開く
+                </button>
+                <button type="button" id="btn-cad-open-sheet" class="action-btn action-btn-primary">
+                  A3配筋図・計算書プレビューを開く
+                </button>
+                <button type="button" id="btn-cad-print-sheets" class="action-btn">
+                  A3配筋図 全3枚 PDF印刷
+                </button>
+                <button type="button" id="btn-cad-print-bundle" class="action-btn">
+                  安定計算書＋A3配筋図3枚 セット印刷
+                </button>
+                <button type="button" id="btn-cad-save-bundle" class="action-btn">
+                  安定計算書＋配筋図セット HTML保存 (.html)
+                </button>
+              </div>
+            </div>
+
+            <!-- カード2: SXF (.sfc) & DXF (.dxf) 簡易CAD出力 -->
+            <div class="check-card">
+              <div class="card-head">
+                <span class="card-title">SXF (.sfc) &amp; DXF (.dxf) 簡易CAD出力</span>
+              </div>
+              <div class="export-btn-stack">
+                <button type="button" id="btn-cad-sfc-all" class="action-btn action-btn-primary">
+                  A3配筋図 全3枚連結 SXF保存 (.sfc)
+                </button>
+                <button type="button" id="btn-cad-sfc-current" class="action-btn">
+                  現在シート単体 A3 SXF保存 (.sfc)
+                </button>
+                <button type="button" id="btn-cad-dxf-sheets" class="action-btn">
+                  A3配筋図 全3枚 DXF保存 (.dxf)
+                </button>
+                <button type="button" id="btn-cad-dxf" class="action-btn">
+                  従来三面配筋図 DXF保存 (.dxf)
+                </button>
+                <button type="button" id="btn-cad-csv" class="action-btn">
+                  鉄筋加工帳・集計 CSV保存 (.csv)
+                </button>
+                <div class="export-grid-2">
+                  <button type="button" id="btn-cad-png-3d" class="action-btn">
+                    3D画面保存 (.png)
+                  </button>
+                  <button type="button" id="btn-cad-png-2d" class="action-btn">
+                    2D図面保存 (.png)
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="check-card">
+              <div class="card-head">
+                <span class="card-title">出力データ仕様サマリー</span>
+              </div>
+              <dl class="preview-dl">
+                <dt>Excel形式</dt><dd>OOXML (.xlsx / 4シート・ライブ計算式入り・外部依存ゼロ)</dd>
+                <dt>SXF形式</dt><dd>SXF Ver 3.1 Level 2 (.sfc / ISO-10303-21)</dd>
+                <dt>DXF形式</dt><dd>ASCII DXF (R12 / AC1009 互換・mm単位)</dd>
+                <dt>A3配筋図</dt><dd>①一般配筋図 / ②鉄筋加工図・材料表 / ③翼壁・支承座詳細</dd>
+                <dt>収録レイヤー</dt><dd id="cad-dxf-layers">FRAME, CONCRETE, CENTER, HIDDEN, DIM, TEXT, REBAR_MAIN, REBAR_DIST, REBAR_SUB, ANCHOR, CLASH, TABLE</dd>
+                <dt>現在モデル</dt><dd id="cad-dxf-summary">鉄筋 —本 / 総質量 —t / 干渉 —件</dd>
+              </dl>
+            </div>
+
+            <div class="disclaimer-box">
+              <strong>【学習・概略検討用ツールについての注意】</strong>
+              <p>
+                本ツールは、道路橋示方書・コンクリート標準示方書等の一般的な考え方を参考にした
+                <strong>個人の学習・概略検討用の簡易 3D 配筋 CAD</strong> です。
+                鉄筋の定着長・継手位置・地震時保有水平耐力・実現場施工条件等の最終照査には対応していないため、
+                実務設計・施工図の最終判断には使用しないでください。
+              </p>
+            </div>
+          </div>
+        </div>
+      </aside>
+      <div id="mobile-drawer-backdrop" class="mobile-drawer-backdrop is-hidden" aria-hidden="true"></div>
+    </div>
+
+    <!-- ============================================================
+         下部 CAD ステータスバー (高さ 26px)
+    ============================================================ -->
+    <footer id="cad-statusbar" class="cad-statusbar">
+      <div class="sb-left">
+        <span class="sb-item sb-coord sb-hide-sm" id="status-coord">座標 X: —  Y: —  Z: — [mm]</span>
+        <span class="sb-sep sb-hide-sm">|</span>
+        <span class="sb-item sb-hide-sm" id="status-tool">モード: 3D操作</span>
+        <span class="sb-sep sb-hide-md">|</span>
+        <span class="sb-item sb-hover sb-hide-md" id="status-hover-bar">鉄筋: —</span>
+      </div>
+      <div class="sb-right">
+        <span class="sb-item sb-qty" id="status-qty">Con: — m³ / Rebar: — t (— kg/m³)</span>
+        <span class="sb-stab is-ok" id="status-stab-badge">安定: OK</span>
+        <span class="sb-clash is-ok" id="status-clash-badge">干渉 0件</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- 通知トースト -->
+  <div id="cad-toast" class="cad-toast is-hidden" role="status" aria-live="polite"></div>
+
+  <!-- 新規 逆T式橋台 自動設計ウィザードモーダル -->
+  <div id="new-abutment-modal" class="cad-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="wiz-modal-title">
+    <div class="cad-modal-backdrop" id="wiz-modal-backdrop"></div>
+    <div class="cad-modal-dialog">
+      <header class="cad-modal-head">
+        <div>
+          <h2 id="wiz-modal-title" class="cad-modal-title">新規 逆T式橋台 概略設計 ＆ 3案比較</h2>
+          <p class="cad-modal-sub">基本条件から、経済断面案・施工性重視案・断面余裕案の3案を並べて試算し、概算直接工事費と安定・施工性を比較できます。</p>
+        </div>
+        <div class="wiz-head-actions">
+          <div class="wiz-mode-tabs" role="tablist" aria-label="設計モード">
+            <button type="button" class="wiz-mode-tab is-active" data-wiz-mode="single" role="tab" aria-selected="true">単一概略設計</button>
+            <button type="button" class="wiz-mode-tab" data-wiz-mode="compare" role="tab" aria-selected="false">3案比較</button>
+          </div>
+          <button type="button" id="btn-wiz-close" class="cad-modal-close" aria-label="閉じる">✕</button>
+        </div>
+      </header>
+
+      <div class="cad-modal-body">
+        <!-- 左ペイン：設計条件入力フォーム -->
+        <div class="wiz-form-pane">
+          <div class="wiz-group">
+            <div class="wiz-group-title">1. 橋台名・基本寸法</div>
+            <label class="wiz-field">
+              <span>橋台名・案件名（図面表題欄・計算書に反映）</span>
+              <input type="text" id="wiz-projectName" class="wiz-text-input" maxlength="32" value="A1橋台" placeholder="例: A1橋台（新設）" />
+            </label>
+            <div class="wiz-grid-2">
+              <div class="wiz-slider-field">
+                <div class="slider-head"><span>計画全高 H [mm]</span><span class="val-num" id="wiz-val-totalHeightMm">6500</span></div>
+                <input type="range" id="wiz-totalHeightMm" data-wiz-field="totalHeightMm" min="4400" max="9200" step="100" value="6500" />
+              </div>
+              <div class="wiz-slider-field">
+                <div class="slider-head"><span>橋台全幅 W [mm]</span><span class="val-num" id="wiz-val-widthMm">8000</span></div>
+                <input type="range" id="wiz-widthMm" data-wiz-field="widthMm" min="5000" max="12000" step="500" value="8000" />
+              </div>
+            </div>
+          </div>
+
+          <div class="wiz-group">
+            <div class="wiz-group-title">2. 上部工・支承・翼壁条件</div>
+            <div class="wiz-grid-2">
+              <label class="wiz-field">
+                <span>上部工形式</span>
+                <select id="wiz-superstructureType" data-wiz-field="superstructureType" class="wiz-select">
+                  <option value="pc_girder" selected>PC桁橋（標準）</option>
+                  <option value="rc_slab">RC床版・中空床版橋</option>
+                  <option value="steel_girder">鋼鈑桁橋（少数鈑桁等）</option>
+                  <option value="custom">任意入力（反力・胸壁高を指定）</option>
+                </select>
+              </label>
+              <div class="wiz-slider-field">
+                <div class="slider-head"><span>支間長 L [m]</span><span class="val-num" id="wiz-val-spanL">30</span></div>
+                <input type="range" id="wiz-spanL" data-wiz-field="spanL" min="10" max="80" step="5" value="30" />
+              </div>
+            </div>
+
+            <!-- 任意入力モード時のみ表示 -->
+            <div id="wiz-custom-loads-row" class="wiz-grid-3 is-hidden">
+              <label class="wiz-field">
+                <span>死荷重 Rd [kN]</span>
+                <input type="number" id="wiz-customRd" data-wiz-field="customRd" class="wiz-num-input" min="500" max="8000" step="100" value="2800" />
+              </label>
+              <label class="wiz-field">
+                <span>活荷重 Rl [kN]</span>
+                <input type="number" id="wiz-customRl" data-wiz-field="customRl" class="wiz-num-input" min="0" max="3000" step="100" value="900" />
+              </label>
+              <label class="wiz-field">
+                <span>胸壁高 Hp [mm]</span>
+                <input type="number" id="wiz-customHp" data-wiz-field="customHp" class="wiz-num-input" min="1000" max="2600" step="100" value="1600" />
+              </label>
+            </div>
+
+            <div class="wiz-grid-2">
+              <label class="wiz-field">
+                <span>支承条件</span>
+                <select id="wiz-bearingType" data-wiz-field="bearingType" class="wiz-select">
+                  <option value="fixed" selected>固定支承（地震時水平力大）</option>
+                  <option value="movable">可動支承（摩擦水平力）</option>
+                </select>
+              </label>
+              <label class="wiz-field">
+                <span>片持ち三角形翼壁</span>
+                <select id="wiz-wingMode" data-wiz-field="wingMode" class="wiz-select">
+                  <option value="standard" selected>標準あり</option>
+                  <option value="long">長大翼壁</option>
+                  <option value="none">なし (Lw = 0)</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <div class="wiz-group">
+            <div class="wiz-group-title">3. 地盤・耐震・環境条件</div>
+            <div class="wiz-grid-2">
+              <label class="wiz-field">
+                <span>地盤種別（落橋防止 εG）</span>
+                <select id="wiz-soilClass" data-wiz-field="soilClass" class="wiz-select">
+                  <option value="I">I種（良好地盤）</option>
+                  <option value="II" selected>II種（標準地盤）</option>
+                  <option value="III">III種（軟弱地盤）</option>
+                </select>
+              </label>
+              <label class="wiz-field">
+                <span>環境区分（必要純かぶり）</span>
+                <select id="wiz-envType" data-wiz-field="envType" class="wiz-select">
+                  <option value="normal" selected>一般環境（c ≥ 70mm）</option>
+                  <option value="coastal">塩害環境（c ≥ 90mm）</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="wiz-grid-3">
+              <div class="wiz-slider-field">
+                <div class="slider-head"><span>許容支持力 qa</span><span class="val-num" id="wiz-val-qaAllow">350</span></div>
+                <input type="range" id="wiz-qaAllow" data-wiz-field="qaAllow" min="150" max="800" step="25" value="350" />
+              </div>
+              <div class="wiz-slider-field">
+                <div class="slider-head"><span>水平震度 kh</span><span class="val-num" id="wiz-val-kh">0.20</span></div>
+                <input type="range" id="wiz-kh" data-wiz-field="kh" min="0.05" max="0.35" step="0.01" value="0.20" />
+              </div>
+              <div class="wiz-slider-field">
+                <div class="slider-head"><span>地下水位比</span><span class="val-num" id="wiz-val-waterRatio">0.00</span></div>
+                <input type="range" id="wiz-waterRatio" data-wiz-field="waterRatio" min="0.00" max="0.60" step="0.05" value="0.00" />
+              </div>
+            </div>
+
+            <div class="wiz-grid-2">
+              <label class="wiz-field">
+                <span>基礎形式</span>
+                <select id="wiz-foundationType" data-wiz-field="foundationType" class="wiz-select">
+                  <option value="spread" selected>直接基礎（標準）</option>
+                  <option value="pile">場所打ち杭基礎（φ1000・杭頭鉄筋）</option>
+                </select>
+              </label>
+              <label class="wiz-check-row wiz-check-inline">
+                <input type="checkbox" id="wiz-checkSeismic" data-wiz-field="checkSeismic" checked />
+                <span>地震時L1（震度法）も同時満足</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右ペイン：リアルタイム自動設計プレビュー / 3案比較ビュー切替 -->
+        <div class="wiz-preview-pane">
+          <!-- 単一設計プレビュー -->
+          <div id="wiz-single-pane" class="wiz-mode-panel">
+            <div class="wiz-preview-head">
+              <span class="wiz-group-title">自動設計プレビュー（リアルタイム逆算）</span>
+              <span id="wiz-verdict-pill" class="status-pill is-ok">全照査 OK・干渉 0件</span>
+            </div>
+
+            <div class="wiz-est-strip" id="wiz-est-strip">
+              推算上部工反力：Rd=2,800 kN / Rl=900 kN / 胸壁高 Hp=1,600 mm
+            </div>
+
+            <div class="wiz-spec-grid" id="wiz-spec-grid">
+              <!-- app.js が自動逆算諸元を動的描画 -->
+            </div>
+
+            <div class="wiz-checks-row" id="wiz-checks-row">
+              <!-- app.js が照査ピルを動的描画 -->
+            </div>
+
+            <div class="wiz-log-box">
+              <div class="wiz-log-title">自動設計の算定根拠</div>
+              <ul id="wiz-design-log" class="wiz-log-list"></ul>
+            </div>
+          </div>
+
+          <!-- 3案比較プレビュー -->
+          <div id="wiz-compare-pane" class="wiz-mode-panel is-hidden">
+            <div class="wiz-preview-head">
+              <span class="wiz-group-title">3案比較（経済 / 施工性 / 断面余裕）</span>
+              <span id="wiz-compare-speed" class="status-pill is-info">3案比較</span>
+            </div>
+            <div id="wiz-compare-cards" class="wiz-compare-cards">
+              <!-- app.js が3案比較カードを動的描画 -->
+            </div>
+            <div class="wiz-compare-foot-actions">
+              <button type="button" id="btn-wiz-export-xlsx" class="action-btn action-btn-excel">
+                この3案比較＋数量計算書を Excel (.xlsx) で保存
+              </button>
+            </div>
+          </div>
+
+          <p class="wiz-note">
+            ※個人の学習・概略検討用の簡易自動設計・参考概算単価です。採用後も左右パネルで任意に寸法・配筋・荷重を微調整できます。
+          </p>
+        </div>
+      </div>
+
+      <footer class="cad-modal-foot">
+        <button type="button" id="btn-wiz-reset" class="action-btn">初期条件へリセット</button>
+        <div class="wiz-foot-right">
+          <button type="button" id="btn-wiz-cancel" class="action-btn">キャンセル</button>
+          <button type="button" id="btn-wiz-create" class="action-btn action-btn-primary">この設計で新規作成＆保存</button>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <!-- 3D 干渉対策・設計判断ガイドモーダル（修正方針とトレードオフの比較支援） -->
+  <div id="clash-advisor-modal" class="cad-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="advisor-modal-title">
+    <div class="cad-modal-backdrop" id="advisor-modal-backdrop"></div>
+    <div class="cad-modal-dialog is-advisor-wide">
+      <header class="cad-modal-head">
+        <div>
+          <h2 id="advisor-modal-title" class="cad-modal-title">干渉対策・設計判断ガイド — どこをどう変える？</h2>
+          <p class="cad-modal-sub">干渉の原因と動かせない制約を確認し、修正方針ごとの効果とトレードオフ（あき・補強筋・定着長・工費）を比較して判断します。</p>
+        </div>
+        <div class="wiz-head-actions">
+          <span id="advisor-clash-pill" class="status-pill is-ng">干渉 0件</span>
+          <button type="button" id="btn-advisor-close" class="cad-modal-close" aria-label="閉じる">✕</button>
+        </div>
+      </header>
+
+      <div id="advisor-modal-body" class="advisor-modal-body">
+        <!-- 上部：部位別診断＋設計上の問いかけ -->
+        <div class="advisor-diag-strip">
+          <div id="advisor-cat-badges" class="advisor-cat-badges"></div>
+          <div id="advisor-guiding-question" class="advisor-guiding-question"></div>
+        </div>
+
+        <!-- 中央：3つの修正方針比較カード -->
+        <div id="advisor-option-cards" class="advisor-option-cards">
+          <!-- app.js が動的描画 -->
+        </div>
+
+        <!-- 下部：自動反映せず自分でパラメータを調整して考える導線 -->
+        <div class="advisor-manual-bar">
+          <div class="advisor-manual-head">
+            <span class="advisor-manual-title">自分でパラメータを動かして試行錯誤する（自動適用しない）</span>
+            <span class="advisor-manual-sub">左パネルの該当項目へ移動し、干渉件数と照査結果の変化を自分の手で検証できます</span>
+          </div>
+          <div id="advisor-manual-btns" class="advisor-manual-btns">
+            <!-- app.js が動的描画 -->
+          </div>
+        </div>
+      </div>
+
+      <footer class="cad-modal-foot">
+        <span class="advisor-foot-note">※適用後も「適用前に戻して別案を試す」ボタンでいつでも比較し直せます（個人学習・概略検討用モデル）</span>
+        <div class="wiz-foot-right">
+          <button type="button" id="btn-advisor-cancel" class="action-btn">閉じる（3D確認に戻る）</button>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <!-- ポップアップブロック耐性 A3印刷用非表示フレーム -->
+  <iframe id="cad-print-frame" title="印刷用フレーム" aria-hidden="true" tabindex="-1" style="position:fixed;right:0;bottom:0;width:0;height:0;border:0;"></iframe>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
